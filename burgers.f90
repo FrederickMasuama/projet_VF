@@ -117,7 +117,7 @@ FUNCTION flux_physique(u) RESULT(f)
   END FUNCTION flux_physique
 
   !====================================================================
-  FUNCTION df(u) RESULT(sol) !dérivéééée du flux_physique (((
+  FUNCTION df(u) RESULT(sol) !dérivé du flux_physique (((
 
     IMPLICIT NONE
 
@@ -135,7 +135,7 @@ SUBROUTINE solveur(u, methode)
     REAL(r8), INTENT(INOUT) :: u(1:Nx+1)
     INTEGER, INTENT(IN) :: methode
     INTEGER :: niter
-    REAL(r8)  :: aux, CFL
+    REAL(r8)  :: aux
     
 
     date = 0.0_r8
@@ -251,6 +251,7 @@ END SUBROUTINE calculer_flux
     OPEN(unit=20, file="solution.dat", status="replace", &
          action="write")
 
+    !$OMP SIMD
     DO i = 1, Nx+1
        WRITE(20,*) x(i), u(i), uexact(i)
     END DO
