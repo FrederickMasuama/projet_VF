@@ -14,8 +14,8 @@ PROGRAM burgers
 
   !parametres
 
-  xmin = -5_r8
-  xmax = 5_r8
+  xmin = -5.0_r8
+  xmax = 5.0_r8
   Nx = 500
   dx = (xmax - xmin)/REAL(Nx, r8)
   Tfinal = 1_r8
@@ -37,7 +37,7 @@ PROGRAM burgers
 !!$  END DO
 
   ! Ecriture des deux solutions
-  !call ecrire_solution(x, u, uexact)
+  call ecrire_solution(x, u, uexact)
 
 
   
@@ -53,7 +53,7 @@ CONTAINS
 
     !$OMP SIMD
     DO i = 1, Nx+1
-       x(i) = xmin + (REAL(i, r8) -1) * dx
+       x(i) = xmin + (REAL(i, r8) - 1.0_r8) * dx
        u0(i) = cond_init_1(x(i))
     END DO
 
@@ -116,8 +116,19 @@ FUNCTION flux_physique(u) RESULT(f)
 
   END FUNCTION flux_physique
 
+  !-----------------------------------------------------------------------
+!!$   FUNCTION flux_physique(u) RESULT(val)
+!!$    implicit none
+!!$
+!!$    REAL(r8), INTENT(IN) :: u
+!!$    REAL(r8)             :: val
+!!$  
+!!$    val = u*(u*u - 1.0_r8)     
+!!$    
+!!$  END FUNCTION flux_physique
+
   !====================================================================
-  FUNCTION df(u) RESULT(sol) !dérivé du flux_physique (((
+  FUNCTION df(u) RESULT(sol) !dérivé du flux_physique 
 
     IMPLICIT NONE
 
@@ -144,6 +155,7 @@ SUBROUTINE solveur(u, methode)
     aux = 0.0_r8
 
     !$OMP SIMD REDUCTION(MAX:aux)
+    
 !!$    calcul_aux : DO i = 1, Nx
 !!$       IF (aux <= ABS(df(u(i)))) THEN
 !!$          aux = ABS(df(u(i)))
@@ -154,7 +166,7 @@ SUBROUTINE solveur(u, methode)
    
 
    
-    calcul_aux : DO i = 1, Nx
+    calcul_aux : DO i = 1, Nx !la vitesse max
 
        aux = MAX(aux, ABS(df(u(i))))
 
@@ -219,9 +231,9 @@ SUBROUTINE calculer_flux(Nx, u, flux, dt, dx, methode)
          
          flux(i) = flux_lax_friedrichs(u(i), u(i+1), dx, dt)
 
-!!$      CASE(3)
-!!$
-!!$         flux(i) = flux_lax_wendroff(u(i), u(i+1), a, dx, dt)
+      CASE(3)
+
+         flux(i) = flux_lax_wendroff(u(i), u(i+1), a, dx, dt)
 
       CASE(4)
 
@@ -321,6 +333,38 @@ END FUNCTION flux_lax_friedrichs
 !!$        - 0.5_r8 * a**2 * dt/dx * (ur - ul)
 !!$
 !!$  END FUNCTION flux_lax_wendroff
+
+SUBROUTINE flux_lax_wendroff(Nx, u, flux, dt, dx)
+
+    IMPLICIT NONE
+
+    INTEGER, INTENT(IN) :: Nx
+
+    REAL(r8), INTENT(IN) :: u(1:Nx+1)
+    REAL(r8), INTENT(IN) :: dt, dx
+
+    REAL(r8), INTENT(OUT) :: flux(1:Nx)
+
+    REAL(r8) :: fg, fd, a
+    INTEGER :: i
+
+    DO i = 1, Nx
+
+        fg = flux_physique(u(i))
+        fd = flux_physique(u(i+1))
+
+        IF (ABS(u(i+1)-u(i)) > 1.0E-12_r8) THEN
+            a = (fd-fg)/(u(i+1)-u(i))
+        ELSE
+            a = 0.0_r8
+        END IF
+
+        flux(i) = 0.5_r8*(fg+fd) &
+                - 0.5_r8*(dt/dx)*a*(fd-fg)
+
+    END DO
+
+END SUBROUTINE flux_lax_wendroff
 
   !======================================================================
   FUNCTION flux_hll(ul,ur) RESULT(f)
